@@ -6,6 +6,7 @@ __pycache__/
 
 data/raw/
 data/videos/
+data/sessions/*.csv
 models/*.pkl
 models/*.h5
 models/*.pt
