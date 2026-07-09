@@ -20,6 +20,7 @@ import cv2
 
 from ai.pose_tracker import PoseTracker
 from ai.movement_detector import MovementDetector
+from game.gk_mode import GoalkeeperMode
 
 
 def main():
@@ -31,8 +32,11 @@ def main():
 
     pose_tracker = PoseTracker()
     movement_detector = MovementDetector()
+    goalkeeper_mode = GoalkeeperMode(total_shots=20)
 
-    print("PoseGoalix AI started. Press 'q' to quit.")
+    print("PoseGoalix AI Goalkeeper Mode started.")
+    print("Press 'q' to quit.")
+    print("Press 'r' to restart after game over.")
 
     start_time = time.time()
 
@@ -55,40 +59,17 @@ def main():
         action = movement_result["action"]
         status = movement_result["status"]
 
-        cv2.putText(
-            frame,
-            f"Landmarks: {len(landmarks)}",
-            (20, 40),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
-            (255, 255, 255),
-            2,
-        )
+        frame = goalkeeper_mode.update(frame, action, status)
 
-        cv2.putText(
-            frame,
-            f"Action: {action}",
-            (20, 80),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
-            (0, 255, 255),
-            2,
-        )
+        cv2.imshow("PoseGoalix AI - Goalkeeper Mode", frame)
 
-        cv2.putText(
-            frame,
-            f"Status: {status}",
-            (20, 120),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (255, 255, 255),
-            2,
-        )
+        key = cv2.waitKey(1) & 0xFF
 
-        cv2.imshow("PoseGoalix AI - Movement Detection", frame)
-
-        if cv2.waitKey(1) & 0xFF == ord("q"):
+        if key == ord("q"):
             break
+
+        if key == ord("r"):
+            goalkeeper_mode.reset()
 
     pose_tracker.close()
     cap.release()
