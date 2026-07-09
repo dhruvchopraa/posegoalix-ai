@@ -1,5 +1,6 @@
 import os
 import warnings
+from game.session_logger import SessionLogger
 
 # Suppress TensorFlow Lite / MediaPipe internal logs
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
@@ -32,9 +33,11 @@ def main():
 
     pose_tracker = PoseTracker()
     movement_detector = MovementDetector()
-    goalkeeper_mode = GoalkeeperMode(total_shots=20)
+    session_logger = SessionLogger()
+    goalkeeper_mode = GoalkeeperMode(total_shots=20, logger=session_logger)
 
     print("PoseGoalix AI Goalkeeper Mode started.")
+    print(f"Session data will be saved to: {session_logger.get_file_path()}")
     print("Press 'q' to quit.")
     print("Press 'r' to restart after game over.")
 
