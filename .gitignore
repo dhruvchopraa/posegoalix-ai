@@ -1,0 +1,15 @@
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+
+data/raw/
+data/videos/
+models/*.pkl
+models/*.h5
+models/*.pt
+
+*.mp4
+*.mov
+*.avi
