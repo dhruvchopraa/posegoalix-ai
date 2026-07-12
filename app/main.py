@@ -1,5 +1,6 @@
 import os
 import warnings
+from game import session_logger
 from game.session_logger import SessionLogger
 
 # Suppress TensorFlow Lite / MediaPipe internal logs
@@ -21,8 +22,7 @@ import cv2
 
 from ai.pose_tracker import PoseTracker
 from ai.movement_detector import MovementDetector
-from game.gk_mode import GoalkeeperMode
-
+from game.arcade_goalkeeper_mode import ArcadeGoalkeeperMode
 
 def main():
     cap = cv2.VideoCapture(0)
@@ -34,7 +34,7 @@ def main():
     pose_tracker = PoseTracker()
     movement_detector = MovementDetector()
     session_logger = SessionLogger()
-    goalkeeper_mode = GoalkeeperMode(total_shots=20, logger=session_logger)
+    goalkeeper_mode = ArcadeGoalkeeperMode(total_shots=20, logger=session_logger)
 
     print("PoseGoalix AI Goalkeeper Mode started.")
     print(f"Session data will be saved to: {session_logger.get_file_path()}")
@@ -62,9 +62,10 @@ def main():
         action = movement_result["action"]
         status = movement_result["status"]
 
-        frame = goalkeeper_mode.update(frame, action, status)
+        confidence = movement_result.get("confidence", 0.0)
+        frame = goalkeeper_mode.update(frame, action, status, confidence)
 
-        cv2.imshow("PoseGoalix AI - Goalkeeper Mode", frame)
+        cv2.imshow("PoseGoalix AI - Arcade Goalkeeper Mode", frame)
 
         key = cv2.waitKey(1) & 0xFF
 

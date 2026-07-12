@@ -6,3 +6,5 @@ pandas
 scikit-learn
 streamlit
 matplotlib
+joblib
+websockets
