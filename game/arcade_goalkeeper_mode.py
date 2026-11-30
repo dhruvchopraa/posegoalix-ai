@@ -23,6 +23,10 @@ class ArcadeGoalkeeperMode:
         self.phase = "ready"
         self.current_shot = None
         self.shot_start_time = None
+        # A save only counts once the player has been seen outside the required
+        # pose during the current shot, so holding a pose in advance does not
+        # produce instant saves with near-zero reaction times.
+        self.ready_for_save = False
 
         self.feedback_message = ""
         self.feedback_color = (255, 255, 255)
@@ -412,6 +416,7 @@ class ArcadeGoalkeeperMode:
         self.current_shot = random.choice(self.shot_types)
         self.shot_start_time = time.time()
         self.phase = "active"
+        self.ready_for_save = False
 
     def _calculate_points(self, reaction_time):
         if reaction_time < 0.6:
@@ -529,7 +534,10 @@ class ArcadeGoalkeeperMode:
             required_action = self.current_shot["required_action"]
             elapsed = time.time() - self.shot_start_time
 
-            if current_action == required_action:
+            if current_action != required_action:
+                self.ready_for_save = True
+
+            if current_action == required_action and self.ready_for_save:
                 self._register_save(
                     player_action=current_action,
                     reaction_time=elapsed,

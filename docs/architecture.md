@@ -88,14 +88,14 @@ incomplete_pose
 File:
 
 ```text
-game/goalkeeper_mode.py
+game/arcade_goalkeeper_mode.py
 ```
 
 Purpose:
 
-* Draws the virtual goal
-* Shoots virtual footballs
-* Checks player action
+* Draws the arcade game screen with OpenCV
+* Shoots virtual footballs at four zones
+* Accepts a save only when the player moves into the matching pose after the shot starts
 * Calculates saves and misses
 * Updates score and streak
 * Controls difficulty
@@ -153,3 +153,32 @@ For example:
 * The movement detector can later use ML instead of rules.
 * The dashboard can read the same session data even if the game modes expand.
 * New game modes can reuse the same pose and movement system.
+
+## Action Server
+
+File:
+
+```text
+app/action_server.py
+```
+
+Purpose:
+
+* Runs pose tracking and movement detection without the game window
+* Broadcasts each frame's action as JSON over `ws://localhost:8765`
+* Lets any WebSocket client (for example a 3D game engine) use the webcam as a controller
+
+## Tests
+
+Folder:
+
+```text
+tests/
+```
+
+Purpose:
+
+* Checks movement detection against synthetic landmarks
+* Checks scoring, difficulty progression and save rules
+* Checks per-shot CSV logging
+

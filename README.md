@@ -1,352 +1,110 @@
 # PoseGoalix AI
 
-PoseGoalix AI is a MacBook-camera based football goalkeeper game that uses real-time pose estimation, body movement detection, gameplay scoring, and performance analytics.
+A Kinect-style football goalkeeper game that runs on a laptop webcam alone. You stand in front of the camera, virtual shots come at the goal, and you save them by diving, reaching and crouching. Every shot is logged, and a dashboard breaks down how you played.
 
-The project is inspired by Kinect-style sports games, but works using only a laptop webcam.
+## How it works
 
-## Project Overview
-
-The player stands in front of the MacBook camera and saves virtual football shots by moving their body.
-
-The system tracks the player, detects movements, runs a goalkeeper game mode, logs every shot attempt, and shows a performance dashboard after each session.
-
-## Core Features
-
-* Real-time webcam input
-* AI-powered body pose tracking
-* Movement detection from body landmarks
-* Goalkeeper game mode
-* Virtual football shot system
-* Save and miss detection
-* Score and streak system
-* Difficulty progression
-* Session data logging
-* Streamlit performance dashboard
-
-## Game Modes
-
-### Current Mode
-
-* Goalkeeper Mode
-
-### Planned Modes
-
-* Penalty Kick Mode
-* Reflex Training Mode
-
-## Tech Stack
-
-* Python
-* OpenCV
-* MediaPipe
-* Pygame
-* pandas
-* Streamlit
-* scikit-learn
-
-## How It Works
-
-```text
-MacBook Camera
-      ↓
-OpenCV Frame Capture
-      ↓
-MediaPipe Pose Detection
-      ↓
-Body Landmark Extraction
-      ↓
-Movement Detection
-      ↓
-Goalkeeper Game Logic
-      ↓
-Shot Result and Scoring
-      ↓
-Session Data Logging
-      ↓
-Analytics Dashboard
+```mermaid
+flowchart LR
+    A[Webcam] --> B[OpenCV<br/>frame capture]
+    B --> C[MediaPipe<br/>Pose Landmarker]
+    C --> D[Movement detector<br/>calibrated rules]
+    D --> E[Arcade goalkeeper game]
+    E --> F[Session log<br/>CSV per shot]
+    F --> G[Streamlit<br/>dashboard]
+    D --> H[WebSocket<br/>action server]
+    H --> I[External clients<br/>e.g. a 3D renderer]
 ```
 
-## Detected Actions
+1. **Pose tracking.** OpenCV reads each webcam frame and MediaPipe's Pose Landmarker returns 33 body landmarks.
+2. **Calibration.** For the first 30 frames you stand still, and the detector records your neutral body centre.
+3. **Movement detection.** Each frame, the detector compares shoulders, hips and wrists against that baseline and returns one of:
 
-The current version detects:
+   | Action | Trigger |
+   |---|---|
+   | `high_save` | a wrist rises above the shoulder line |
+   | `low_save` | body drops below the baseline, or wrists drop to hip level |
+   | `left_save` / `right_save` | body shifts sideways, or a wrist reaches past the shoulder |
+   | `idle` | none of the above |
+   | `calibrating`, `no_player`, `incomplete_pose` | game pauses until you are fully in frame |
 
-* `left_save`
-* `right_save`
-* `high_save`
-* `low_save`
-* `idle`
-* `no_player`
-* `calibrating`
-* `incomplete_pose`
+4. **Game.** 20 shots per round, aimed left, right, high or low. A save only counts if you move into the matching pose *after* the shot starts, so holding a pose in advance does not register. Shots get faster as the round goes on (Beginner 1.8 s, Intermediate 1.4 s, Advanced 1.1 s), and points reward faster reactions and save streaks.
+5. **Analytics.** Every shot is written to `data/sessions/` with the required action, your action, the result, reaction time, points, streak and difficulty. The Streamlit dashboard shows save rate, best streak, average and best reaction time, strongest and weakest save zones, reaction-time trend and a difficulty breakdown.
 
-## Project Structure
+## Getting started
 
-```text
-posegoalix-ai/
-  app/
-    main.py
-
-  ai/
-    pose_tracker.py
-    movement_detector.py
-
-  game/
-    goalkeeper_mode.py
-    session_logger.py
-
-  dashboard/
-    app.py
-
-  data/
-    sessions/
-
-  models/
-    pose_landmarker_lite.task
-
-  assets/
-    screenshots/
-    demo/
-
-  docs/
-    project_plan.md
-
-  README.md
-  requirements.txt
-  .gitignore
-```
-
-## Setup Instructions
-
-Clone the repo:
+Requires Python 3.10+ and a webcam.
 
 ```bash
 git clone https://github.com/dhruvchopraa/posegoalix-ai.git
 cd posegoalix-ai
-```
-
-Create a virtual environment:
-
-```bash
 python3 -m venv venv
 source venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
 pip install -r requirements.txt
 ```
 
-Run the game:
+| Command | What it does |
+|---|---|
+| `python -m app.main` | Play. Press `q` to quit, `r` to restart after a round. |
+| `streamlit run dashboard/app.py` | Open the analytics dashboard for any saved session. |
+| `python -m app.action_server` | Stream detected actions as JSON over `ws://localhost:8765`. |
+| `python tools/action_client.py` | Print the action stream, to check the server. |
+| `python -m pytest` | Run the test suite (`pip install pytest` first). |
 
-```bash
-python -m app.main
-```
+### How to play
 
-Run the analytics dashboard:
-
-```bash
-streamlit run dashboard/app.py
-```
-
-## How to Play
-
-1. Stand in front of the MacBook camera.
-2. Stay still for calibration.
-3. Watch the save instruction on screen.
-4. Move your body to match the shot direction.
-5. Save as many shots as possible.
-6. Open the dashboard to review your session.
-
-Example movements:
+Stand far enough back that your shoulders, hips and wrists are all visible, keep still while the game calibrates, then react to each shot:
 
 ```text
-SAVE LEFT   -> move or reach left
-SAVE RIGHT  -> move or reach right
-SAVE HIGH   -> raise hands
-SAVE LOW    -> squat or reach low
+SAVE LEFT   move or reach left
+SAVE RIGHT  move or reach right
+SAVE HIGH   raise your hands
+SAVE LOW    squat or reach low
 ```
 
-## Goalkeeper Mode
-
-In Goalkeeper Mode, the game shoots virtual footballs toward different goal zones.
-
-The player must react using body movement.
-
-Current save zones:
-
-* Left
-* Right
-* High
-* Low
-
-The game tracks:
-
-* Score
-* Saves
-* Misses
-* Save percentage
-* Streak
-* Difficulty level
-* Reaction time
-
-## Difficulty Progression
-
-The game becomes harder as the session progresses.
+## Project structure
 
 ```text
-Beginner      -> slower shots
-Intermediate  -> faster shots
-Advanced      -> fastest shots
+posegoalix-ai/
+  app/
+    main.py                     game entry point
+    action_server.py            WebSocket stream of detected actions
+  ai/
+    pose_tracker.py             MediaPipe Pose Landmarker wrapper
+    movement_detector.py        calibrated rule-based action detection
+    feature_extractor.py        landmark features for movement datasets
+  game/
+    arcade_goalkeeper_mode.py   game loop, rendering, scoring, difficulty
+    session_logger.py           per-shot CSV logging
+  dashboard/
+    app.py                      Streamlit analytics dashboard
+  tools/
+    action_client.py            sample WebSocket client
+    collect_movement_data.py    record labelled movement samples
+  models/
+    pose_landmarker_lite.task   MediaPipe pose model
+  data/sessions/                one CSV per played session (sample included)
+  tests/                        unit tests for detection, game rules and logging
+  docs/architecture.md
 ```
 
-## Session Data Logging
+## Action server
 
-Every shot attempt is saved as session data.
+`app/action_server.py` runs the same tracking and detection without the game window and broadcasts every frame's result to connected clients:
 
-Each row tracks:
-
-```text
-timestamp
-shot_number
-shot_name
-required_action
-player_action
-result
-reaction_time
-points
-streak
-score
-difficulty
+```json
+{"action": "left_save", "status": "Left save detected", "confidence": 0.85,
+ "timestamp": 1752335476.21, "landmarks_detected": 33}
 ```
 
-Session files are saved in:
+This keeps the game logic independent of how it is drawn, so any engine that can open a WebSocket can use the webcam as a controller.
 
-```text
-data/sessions/
-```
+## Possible extensions
 
-## Analytics Dashboard
+- **Learned movement classifier.** `tools/collect_movement_data.py` records labelled landmark features; with enough samples per action, a trained classifier could be compared against the rule-based detector.
+- **3D client.** A game engine client driven by the action server.
+- **More modes.** Penalty kicks and a reflex-training drill.
 
-The Streamlit dashboard shows:
+## Tech stack
 
-* Final score
-* Save rate
-* Total saves
-* Best streak
-* Average reaction time
-* Best reaction time
-* Strongest save zone
-* Weakest save zone
-* Reaction time trend
-* Difficulty breakdown
-* Raw session data
-
-## Data Science Angle
-
-This project is designed as more than a game. It demonstrates:
-
-* Computer vision
-* Real-time pose estimation
-* Human movement recognition
-* Time-series movement data
-* Feature engineering from body landmarks
-* Sports performance analytics
-* Data visualization
-* Future ML model training
-
-## Current Status
-
-Working prototype:
-
-* Webcam capture
-* Pose tracking
-* Movement detection
-* Goalkeeper game mode
-* Difficulty progression
-* Session logging
-* Streamlit analytics dashboard
-
-## Roadmap
-
-### Phase 1: Core Prototype
-
-Status: Complete
-
-* Set up GitHub repo
-* Create project structure
-* Add webcam capture
-* Add pose tracking
-* Add movement detection
-* Add goalkeeper game mode
-
-### Phase 2: Data Layer
-
-Status: Complete
-
-* Log every shot attempt
-* Track reaction time
-* Track save or miss result
-* Track score
-* Track streak
-* Track difficulty
-
-### Phase 3: Analytics Dashboard
-
-Status: Complete
-
-* Show final score
-* Show save rate
-* Show reaction time
-* Show strongest and weakest zones
-* Show difficulty breakdown
-* Show raw session data
-
-### Phase 4: Portfolio Polish
-
-Status: In progress
-
-* Improve README
-* Add screenshots
-* Add demo video
-* Add architecture diagram
-* Add setup instructions
-
-### Phase 5: Machine Learning Upgrade
-
-Status: Planned
-
-* Collect movement samples
-* Train action classifier
-* Compare rule-based and ML detection
-* Add confusion matrix
-* Add model evaluation section
-
-### Phase 6: Game Expansion
-
-Status: Planned
-
-* Add Penalty Kick Mode
-* Add Reflex Training Mode
-* Add player profiles
-* Add session history comparison
-
-## Future Improvements
-
-* Add Penalty Kick Mode
-* Add Reflex Training Mode
-* Train a movement classification model
-* Compare rule-based detection vs ML detection
-* Add player profiles
-* Add session history comparison
-* Improve game visuals
-* Add sound effects
-* Add demo video and screenshots
-* Add architecture diagram
-* Add model evaluation section
-
-## Portfolio Positioning
-
-PoseGoalix AI is a real-time computer vision project that combines AI pose estimation, movement detection, football gameplay, and sports performance analytics.
-
-It shows how webcam-based human motion tracking can be used to create a Kinect-style football training experience without Kinect hardware.
+Python, OpenCV, MediaPipe, NumPy, pandas, Streamlit, WebSockets.

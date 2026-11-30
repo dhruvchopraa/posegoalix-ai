@@ -1,6 +1,5 @@
 import os
 import warnings
-from game import session_logger
 from game.session_logger import SessionLogger
 
 # Suppress TensorFlow Lite / MediaPipe internal logs

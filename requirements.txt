@@ -1,10 +1,6 @@
 opencv-python
 mediapipe==0.10.35
-pygame
 numpy
 pandas
-scikit-learn
 streamlit
-matplotlib
-joblib
 websockets
