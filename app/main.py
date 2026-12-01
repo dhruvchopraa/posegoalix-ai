@@ -16,26 +16,34 @@ try:
 except Exception:
     pass
 
+import argparse
 import time
+
 import cv2
 
 from ai.pose_tracker import PoseTracker
-from ai.movement_detector import MovementDetector
+from ai.detectors import add_detector_argument, create_detector
 from game.arcade_goalkeeper_mode import ArcadeGoalkeeperMode
 
 def main():
-    cap = cv2.VideoCapture(0)
+    parser = argparse.ArgumentParser(description="Play PoseGoalix AI goalkeeper mode.")
+    add_detector_argument(parser)
+    args = parser.parse_args()
+
+    movement_detector, detector_name = create_detector(args.detector, args.model)
+
+    camera_index = args.camera
+    cap = cv2.VideoCapture(camera_index)
 
     if not cap.isOpened():
-        print("Error: Could not open webcam.")
+        print(f"Error: Could not open camera {camera_index}. Try --camera 1.")
         return
 
     pose_tracker = PoseTracker()
-    movement_detector = MovementDetector()
-    session_logger = SessionLogger()
+    session_logger = SessionLogger(detector=detector_name)
     goalkeeper_mode = ArcadeGoalkeeperMode(total_shots=20, logger=session_logger)
 
-    print("PoseGoalix AI Goalkeeper Mode started.")
+    print(f"PoseGoalix AI Goalkeeper Mode started (detector: {detector_name}).")
     print(f"Session data will be saved to: {session_logger.get_file_path()}")
     print("Press 'q' to quit.")
     print("Press 'r' to restart after game over.")

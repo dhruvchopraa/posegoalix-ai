@@ -98,6 +98,11 @@ def main():
 
     st.sidebar.success(f"Loaded: {selected_file.name}")
 
+    if "detector" in df.columns and df["detector"].notna().any():
+        detector = str(df["detector"].dropna().iloc[0])
+        label = "trained classifier" if detector == "ml" else "rule-based detector"
+        st.sidebar.info(f"Detector: {label}")
+
     col1, col2, col3, col4 = st.columns(4)
 
     col1.metric("Final Score", summary["final_score"])

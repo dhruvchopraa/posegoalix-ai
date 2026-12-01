@@ -8,7 +8,7 @@ A Kinect-style football goalkeeper game that runs on a laptop webcam alone. You 
 flowchart LR
     A[Webcam] --> B[OpenCV<br/>frame capture]
     B --> C[MediaPipe<br/>Pose Landmarker]
-    C --> D[Movement detector<br/>calibrated rules]
+    C --> D[Movement detector<br/>classifier or rules]
     D --> E[Arcade goalkeeper game]
     E --> F[Session log<br/>CSV per shot]
     F --> G[Streamlit<br/>dashboard]
@@ -18,7 +18,7 @@ flowchart LR
 
 1. **Pose tracking.** OpenCV reads each webcam frame and MediaPipe's Pose Landmarker returns 33 body landmarks.
 2. **Calibration.** For the first 30 frames you stand still, and the detector records your neutral body centre.
-3. **Movement detection.** Each frame, the detector compares shoulders, hips and wrists against that baseline and returns one of:
+3. **Movement detection.** Each frame is classified as one of the actions below, either by the trained classifier (see [Movement classifier](#movement-classifier)) or by the rule-based detector, which compares shoulders, hips and wrists against the calibrated baseline:
 
    | Action | Trigger |
    |---|---|
@@ -45,11 +45,15 @@ pip install -r requirements.txt
 
 | Command | What it does |
 |---|---|
-| `python -m app.main` | Play. Press `q` to quit, `r` to restart after a round. |
+| `python -m app.main` | Play. Press `q` to quit, `r` to restart after a round. Uses the trained classifier if `models/movement_classifier.joblib` exists, otherwise the rules; force one with `--detector ml` or `--detector rules`. |
 | `streamlit run dashboard/app.py` | Open the analytics dashboard for any saved session. |
+| `python -m tools.record_training_data` | Record a labelled training session (about 2 minutes). |
+| `python -m tools.train_classifiers` | Train and compare classifiers, save the best and write `reports/model_comparison.md`. |
 | `python -m app.action_server` | Stream detected actions as JSON over `ws://localhost:8765`. |
 | `python tools/action_client.py` | Print the action stream, to check the server. |
 | `python -m pytest` | Run the test suite (`pip install pytest` first). |
+
+All camera commands accept `--camera N`. On a Mac with an iPhone nearby, Continuity Camera can take camera 0 and send black frames; use `--camera 1` for the built-in webcam, or turn off Continuity Camera on the phone.
 
 ### How to play
 
@@ -62,6 +66,29 @@ SAVE HIGH   raise your hands
 SAVE LOW    squat or reach low
 ```
 
+## Movement classifier
+
+Version 2.0 replaces hand-tuned thresholds with a classifier trained on recorded movements, and measures whether it actually does better.
+
+**Labelled data without touching the keyboard.** `tools/record_training_data.py` prompts one action at a time (SAVE LEFT, SAVE HIGH, STAY STILL...) and labels every frame during the prompt automatically, skipping the first 0.35 s while the player reacts. The rule-based detector runs on the same frames and its prediction is saved too, so both approaches are scored on identical data.
+
+**Features that describe movement, not position.** Raw landmark coordinates change when the player steps sideways or moves closer to the camera. `ai/pose_features.py` instead uses:
+
+- joint positions relative to the hip centre, divided by torso length
+- body displacement from the calibrated neutral stance
+- body and wrist velocity over the last five frames
+- wrist height above the shoulders and sideways reach beyond them
+
+**A fair comparison.** `tools/train_classifiers.py` trains logistic regression, an RBF-kernel SVM, a random forest and k-nearest neighbours with scikit-learn, plus a small TensorFlow neural network when TensorFlow is installed (`pip install -r requirements-tensorflow.txt`). Evaluation is cross-validated **by session**: every fold is scored on recordings the model never saw. Neighbouring frames are near-duplicates, so a random frame split would leak them into the test set and inflate the scores.
+
+**Augmentation, measured honestly.** Each model is also trained with mirrored copies (a left save flipped horizontally is a right save) and lightly jittered copies of the training folds. Test folds are never augmented, so the report shows whether augmentation helps on real, unseen recordings.
+
+**Choosing the model.** The selected model has the best macro F1 (every action weighted equally) among models that classify a frame in under 5 ms, a small share of the roughly 33 ms available per frame at 30 fps. In the game, its probabilities are averaged over the last four frames and anything below 55% confidence counts as idle, which stops predictions flickering between actions.
+
+### Results
+
+See [`reports/model_comparison.md`](reports/model_comparison.md) for the full comparison, per-action scores, latency, confusion matrices and the reasoning behind the selected model.
+
 ## Project structure
 
 ```text
@@ -71,20 +98,28 @@ posegoalix-ai/
     action_server.py            WebSocket stream of detected actions
   ai/
     pose_tracker.py             MediaPipe Pose Landmarker wrapper
-    movement_detector.py        calibrated rule-based action detection
-    feature_extractor.py        landmark features for movement datasets
+    movement_detector.py        calibrated rule-based action detection (baseline)
+    pose_features.py            normalised pose, displacement and motion features
+    ml_movement_detector.py     classifier-based detection with smoothing
+    keras_mlp.py                TensorFlow network with a scikit-learn interface
+    detectors.py                chooses the classifier or the rules
   game/
     arcade_goalkeeper_mode.py   game loop, rendering, scoring, difficulty
     session_logger.py           per-shot CSV logging
   dashboard/
     app.py                      Streamlit analytics dashboard
   tools/
+    record_training_data.py     prompted, automatically labelled recording sessions
+    train_classifiers.py        model training, comparison and selection
     action_client.py            sample WebSocket client
-    collect_movement_data.py    record labelled movement samples
   models/
     pose_landmarker_lite.task   MediaPipe pose model
-  data/sessions/                one CSV per played session (sample included)
-  tests/                        unit tests for detection, game rules and logging
+    movement_classifier.joblib  trained movement classifier
+  data/
+    sessions/                   one CSV per played game
+    ml/sessions/                labelled training recordings
+  reports/                      model comparison, metrics and confusion matrices
+  tests/                        unit tests, including an end-to-end training run on synthetic poses
   docs/architecture.md
 ```
 
@@ -101,10 +136,10 @@ This keeps the game logic independent of how it is drawn, so any engine that can
 
 ## Possible extensions
 
-- **Learned movement classifier.** `tools/collect_movement_data.py` records labelled landmark features; with enough samples per action, a trained classifier could be compared against the rule-based detector.
+- **Sequence model.** An LSTM over short windows of frames, to compare against the single-frame classifiers.
 - **3D client.** A game engine client driven by the action server.
 - **More modes.** Penalty kicks and a reflex-training drill.
 
 ## Tech stack
 
-Python, OpenCV, MediaPipe, NumPy, pandas, Streamlit, WebSockets.
+Python, OpenCV, MediaPipe, scikit-learn, TensorFlow, NumPy, pandas, Matplotlib, Streamlit, WebSockets.

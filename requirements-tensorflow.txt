@@ -1,0 +1,3 @@
+# Optional: adds the TensorFlow neural network to the model comparison.
+-r requirements.txt
+tensorflow

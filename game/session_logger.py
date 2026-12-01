@@ -4,7 +4,8 @@ from datetime import datetime
 
 
 class SessionLogger:
-    def __init__(self):
+    def __init__(self, detector="rules"):
+        self.detector = detector
         os.makedirs("data/sessions", exist_ok=True)
 
         self.session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -22,6 +23,7 @@ class SessionLogger:
             "streak",
             "score",
             "difficulty",
+            "detector",
         ]
 
         with open(self.file_path, mode="w", newline="") as file:
@@ -30,6 +32,7 @@ class SessionLogger:
 
     def log_shot(self, data):
         row = {field: data.get(field, "") for field in self.fieldnames}
+        row["detector"] = self.detector
 
         with open(self.file_path, mode="a", newline="") as file:
             writer = csv.DictWriter(file, fieldnames=self.fieldnames)

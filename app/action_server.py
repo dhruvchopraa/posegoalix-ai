@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import json
 import os
@@ -13,7 +14,7 @@ import cv2
 import websockets
 
 from ai.pose_tracker import PoseTracker
-from ai.movement_detector import MovementDetector
+from ai.detectors import add_detector_argument, create_detector
 
 
 CONNECTED_CLIENTS = set()
@@ -48,17 +49,16 @@ async def broadcast_action(action_data):
         CONNECTED_CLIENTS.discard(client)
 
 
-async def run_pose_server():
-    cap = cv2.VideoCapture(0)
+async def run_pose_server(movement_detector, detector_name, camera_index=0):
+    cap = cv2.VideoCapture(camera_index)
 
     if not cap.isOpened():
-        print("Error: Could not open webcam.")
+        print(f"Error: Could not open camera {camera_index}. Try --camera 1.")
         return
 
     pose_tracker = PoseTracker()
-    movement_detector = MovementDetector()
 
-    print("PoseGoalix AI Action Server started.")
+    print(f"PoseGoalix AI Action Server started (detector: {detector_name}).")
     print("WebSocket running at: ws://localhost:8765")
     print("Press 'q' in the camera window to stop.")
 
@@ -88,6 +88,7 @@ async def run_pose_server():
                 "confidence": movement_result["confidence"],
                 "timestamp": time.time(),
                 "landmarks_detected": len(landmarks),
+                "detector": detector_name,
             }
 
             await broadcast_action(action_data)
@@ -132,8 +133,13 @@ async def run_pose_server():
 
 
 async def main():
+    parser = argparse.ArgumentParser(description="Stream detected actions over WebSocket.")
+    add_detector_argument(parser)
+    args = parser.parse_args()
+    movement_detector, detector_name = create_detector(args.detector, args.model)
+
     async with websockets.serve(register_client, "localhost", 8765):
-        await run_pose_server()
+        await run_pose_server(movement_detector, detector_name, args.camera)
 
 
 if __name__ == "__main__":

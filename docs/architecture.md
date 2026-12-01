@@ -182,3 +182,23 @@ Purpose:
 * Checks scoring, difficulty progression and save rules
 * Checks per-shot CSV logging
 
+
+## Movement Classifier (v2.0)
+
+Files:
+
+```text
+ai/pose_features.py
+ai/ml_movement_detector.py
+ai/detectors.py
+tools/record_training_data.py
+tools/train_classifiers.py
+```
+
+Purpose:
+
+* Builds position- and distance-independent features from pose landmarks
+* Records prompted, automatically labelled training sessions, storing the rule detector's prediction for each frame
+* Trains scikit-learn and TensorFlow models with session-grouped cross-validation
+* Selects the best model within a real-time latency budget and reports it against the rule-based baseline
+* Plugs into the game and action server through the same `detect_action` interface as the rules
