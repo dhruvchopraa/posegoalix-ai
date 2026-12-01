@@ -97,8 +97,9 @@ Five recording sessions (6,241 frames) were collected; one was excluded because 
 | k-nearest neighbours | 0.813 | 0.812 |
 | Random forest + augmentation | 0.811 | 0.813 |
 | Logistic regression + augmentation | 0.799 | 0.800 |
+| Neural network (TensorFlow) + augmentation | 0.797 | 0.800 |
 
-The selected SVM classifies a frame in about 1 ms. The top four models are within 0.01 of each other, which is within the session-to-session variation for four sessions. Augmentation raised macro F1 by 0.072 on average across models, and by 0.221 for logistic regression. Full per-action scores, per-session ranges, latency and confusion matrices are in [`reports/model_comparison.md`](reports/model_comparison.md).
+The selected SVM classifies a frame in about 0.5 ms on a MacBook Air. The top four models are within 0.01 of each other, which is within the session-to-session variation for four sessions. The TensorFlow network scored close behind but takes about 18 ms per frame, over the 5 ms real-time budget. Augmentation raised macro F1 by 0.064 on average across the five models, and by 0.221 for logistic regression. Full per-action scores, per-session ranges, latency and confusion matrices are in [`reports/model_comparison.md`](reports/model_comparison.md).
 
 ### What the evaluation uncovered
 
