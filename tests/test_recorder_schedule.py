@@ -23,7 +23,8 @@ class RecorderScheduleTests(unittest.TestCase):
         label, start, end = schedule[0]
         self.assertEqual(start, READY_SECONDS)
         self.assertEqual(phase_at(schedule, 0.1), ("ready", label))
-        self.assertEqual(phase_at(schedule, start + ONSET_SECONDS / 2), ("onset", label))
+        if ONSET_SECONDS > 0:
+            self.assertEqual(phase_at(schedule, start + ONSET_SECONDS / 2), ("onset", label))
         self.assertEqual(phase_at(schedule, start + ONSET_SECONDS + 0.01), ("record", label))
         self.assertAlmostEqual(end - start, ACTION_SECONDS)
 

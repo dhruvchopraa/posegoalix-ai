@@ -7,14 +7,16 @@ import random
 from ai.movement_detector import MovementDetector
 from ai.pose_features import PoseFeatureBuilder, feature_names
 
+REACTION_FRAMES = 30  # 1 s at 30 fps
+
 BASE = {
     0: (0.50, 0.25),   # nose
     11: (0.45, 0.35),  # shoulders
     12: (0.55, 0.35),
-    13: (0.43, 0.43),  # elbows
-    14: (0.57, 0.43),
-    15: (0.44, 0.50),  # wrists
-    16: (0.56, 0.50),
+    13: (0.43, 0.48),  # elbows
+    14: (0.57, 0.48),
+    15: (0.44, 0.63),  # wrists hang relaxed, just below the hips
+    16: (0.56, 0.63),
     23: (0.46, 0.60),  # hips
     24: (0.54, 0.60),
     25: (0.46, 0.75),  # knees
@@ -63,14 +65,18 @@ def write_session(directory, session_id, frames_per_action=40, seed=0):
     path = os.path.join(directory, f"session_{session_id}.csv")
     with open(path, "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["session_id", "frame_index", "t", "label", "rule_action"] + feature_names())
+        writer.writerow(["session_id", "frame_index", "t", "prompt_t", "label", "rule_action"]
+                        + feature_names())
         index = 0
         for action in ["left_save", "right_save", "high_save", "low_save", "idle"] * 2:
-            for _ in range(frames_per_action // 2):
-                frame = pose(action, offset, scale, 0.01, rng)
+            # Like a real player: still neutral for the first moments of each prompt.
+            for k in range(REACTION_FRAMES + frames_per_action // 2):
+                prompt_t = k / 30
+                shown = action if k >= REACTION_FRAMES else "idle"
+                frame = pose(shown, offset, scale, 0.01, rng)
                 built = builder.update(frame)
                 rule_action = rules.detect_action(frame)["action"]
-                writer.writerow([session_id, index, index / 30, action, rule_action]
+                writer.writerow([session_id, index, index / 30, round(prompt_t, 3), action, rule_action]
                                 + [float(v) for v in built["features"]])
                 index += 1
     return path

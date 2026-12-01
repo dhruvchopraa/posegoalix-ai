@@ -42,6 +42,19 @@ SHAPE_JOINTS = [
 
 MOTION_WINDOW = 5  # frames, about 0.17 s at 30 fps
 
+# Calibration only accepts a steady stance: each frame's body centre must stay
+# within this many torso lengths of the calibration window's average, and its
+# torso length within this fraction of the average. Anything more restarts
+# calibration, so walking back from the laptop (even slowly) is not recorded as
+# the neutral position, while normal tracking wobble (about 3%) is tolerated.
+STEADY_CENTER_MOVE = 0.15
+STEADY_TORSO_CHANGE = 0.10
+
+# After calibration, if the player's torso stays this much smaller or larger
+# than at calibration (they moved much closer or further away), recalibrate.
+DISTANCE_RANGE = (0.75, 1.33)
+DISTANCE_PATIENCE = 20  # frames
+
 
 def feature_names():
     names = []
@@ -92,6 +105,7 @@ class PoseFeatureBuilder:
         self.neutral_center = None
         self.neutral_torso = None
         self._history = deque(maxlen=motion_window + 1)
+        self._out_of_range = 0
 
     @property
     def calibrated(self):
@@ -121,7 +135,25 @@ class PoseFeatureBuilder:
         if torso < 1e-6:
             return {"status": "incomplete_pose", "features": None}
 
+        if self.calibrated:
+            ratio = torso / self.neutral_torso
+            if not DISTANCE_RANGE[0] <= ratio <= DISTANCE_RANGE[1]:
+                self._out_of_range += 1
+                if self._out_of_range >= DISTANCE_PATIENCE:
+                    self.reset()
+            else:
+                self._out_of_range = 0
+
         if not self.calibrated:
+            if self._calibration:
+                n = len(self._calibration)
+                mean_center = (sum(c[0] for c, _ in self._calibration) / n,
+                               sum(c[1] for c, _ in self._calibration) / n)
+                mean_torso = sum(t for _, t in self._calibration) / n
+                moved = math.dist(center, mean_center) / torso
+                resized = abs(torso - mean_torso) / mean_torso
+                if moved > STEADY_CENTER_MOVE or resized > STEADY_TORSO_CHANGE:
+                    self._calibration = []
             self._calibration.append((center, torso))
             if len(self._calibration) >= self.calibration_frames:
                 xs = [c[0] for c, _ in self._calibration]

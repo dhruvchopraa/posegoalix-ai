@@ -36,9 +36,9 @@ PROMPT_TEXT = {
     "idle": "STAY STILL",
 }
 
-READY_SECONDS = 1.3   # return to neutral between prompts; not recorded
-ACTION_SECONDS = 1.6  # prompt shown; recorded after the onset delay
-ONSET_SECONDS = 0.35  # skip the reaction delay at the start of each prompt
+READY_SECONDS = 1.5   # return to neutral between prompts; not recorded
+ACTION_SECONDS = 2.2  # prompt shown and recorded; players take about 1 s to reach the pose
+ONSET_SECONDS = 0.0   # every prompt frame is saved with its prompt_t; training picks the held part
 
 OUTPUT_DIR = os.path.join("data", "ml", "sessions")
 
@@ -65,9 +65,9 @@ def build_schedule(rounds, seed=None):
 def phase_at(schedule, t):
     """Return (phase, label) at time t.
 
-    phase is "ready" between prompts, "onset" in the first moments of a
-    prompt (shown but not recorded), "record" for the rest of a prompt and
-    "done" after the last one.
+    phase is "ready" between prompts, "onset" in the first ONSET_SECONDS of a
+    prompt (shown but not recorded; zero by default), "record" for the rest of
+    a prompt and "done" after the last one.
     """
     for label, start, end in schedule:
         if t < start:
@@ -115,7 +115,7 @@ def main():
 
     with open(output_path, "w", newline="") as file:
         writer = csv.writer(file)
-        writer.writerow(["session_id", "frame_index", "t", "label", "rule_action"] + names)
+        writer.writerow(["session_id", "frame_index", "t", "prompt_t", "label", "rule_action"] + names)
 
         while True:
             ret, frame = cap.read()
@@ -142,6 +142,7 @@ def main():
             else:
                 t = time.time() - record_start
                 phase, label = phase_at(schedule, t)
+                prompt_start = next((start for lbl, start, end in schedule if start <= t < end), t)
                 if phase == "done":
                     break
                 if phase == "ready":
@@ -150,7 +151,7 @@ def main():
                     message, colour = PROMPT_TEXT[label], (0, 255, 0)
                     if phase == "record" and built["status"] == "ready":
                         writer.writerow(
-                            [session_id, frame_index, round(t, 3), label, rule_action]
+                            [session_id, frame_index, round(t, 3), round(t - prompt_start, 3), label, rule_action]
                             + [round(float(v), 5) for v in built["features"]]
                         )
                         saved += 1

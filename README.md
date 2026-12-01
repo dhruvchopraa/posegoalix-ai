@@ -17,13 +17,13 @@ flowchart LR
 ```
 
 1. **Pose tracking.** OpenCV reads each webcam frame and MediaPipe's Pose Landmarker returns 33 body landmarks.
-2. **Calibration.** For the first 30 frames you stand still, and the detector records your neutral body centre.
+2. **Calibration.** Once you stand still for about a second, the detector records your neutral stance and torso length. If you were still moving, or later move much closer or further away, it calibrates again.
 3. **Movement detection.** Each frame is classified as one of the actions below, either by the trained classifier (see [Movement classifier](#movement-classifier)) or by the rule-based detector, which compares shoulders, hips and wrists against the calibrated baseline:
 
    | Action | Trigger |
    |---|---|
-   | `high_save` | a wrist rises above the shoulder line |
-   | `low_save` | body drops below the baseline, or wrists drop to hip level |
+   | `high_save` | a wrist rises well above the shoulder line |
+   | `low_save` | body drops from the neutral stance, or wrists drop well below the hips |
    | `left_save` / `right_save` | body shifts sideways, or a wrist reaches past the shoulder |
    | `idle` | none of the above |
    | `calibrating`, `no_player`, `incomplete_pose` | game pauses until you are fully in frame |
@@ -87,7 +87,26 @@ Version 2.0 replaces hand-tuned thresholds with a classifier trained on recorded
 
 ### Results
 
-See [`reports/model_comparison.md`](reports/model_comparison.md) for the full comparison, per-action scores, latency, confusion matrices and the reasoning behind the selected model.
+Five recording sessions (6,241 frames) were collected; one was excluded because its calibration happened at a different distance from the camera. Scores are macro F1 on held-out sessions, using frames where the pose is held (from 1 s after each prompt):
+
+| Detector | Macro F1 | Accuracy |
+|---|---|---|
+| Rules, original thresholds (v1.0) | 0.491 | 0.516 |
+| Rules, thresholds tuned per fold | 0.733 | 0.737 |
+| **SVM (RBF) + augmentation (selected)** | **0.813** | **0.815** |
+| k-nearest neighbours | 0.813 | 0.812 |
+| Random forest + augmentation | 0.811 | 0.813 |
+| Logistic regression + augmentation | 0.799 | 0.800 |
+
+The selected SVM classifies a frame in about 1 ms. The top four models are within 0.01 of each other, which is within the session-to-session variation for four sessions. Augmentation raised macro F1 by 0.072 on average across models, and by 0.221 for logistic regression. Full per-action scores, per-session ranges, latency and confusion matrices are in [`reports/model_comparison.md`](reports/model_comparison.md).
+
+### What the evaluation uncovered
+
+Comparing detectors on labelled recordings exposed three problems that a working game had hidden:
+
+1. **A rule-based bug.** The original rules counted a low save whenever the wrists were near hip height, which is where they hang in a relaxed stance. On the recordings they called 92% of idle frames and 79% of left saves "low". The rules now use the same torso-relative features as the classifier, check left and right before low, and use thresholds tuned on the data.
+2. **Label timing.** Players reach the save pose about 1 s after the prompt, so frames from the first second carry an action label while showing a neutral stance. Training and scoring now use the held part of each prompt, and the recorder records longer prompts with the time since each prompt.
+3. **Calibration while moving.** One session calibrated while the player was still walking back from the laptop, so every measurement was relative to the wrong stance. Calibration now waits for a steady stance and restarts automatically if the player's distance from the camera changes a lot.
 
 ## Project structure
 
@@ -99,8 +118,10 @@ posegoalix-ai/
   ai/
     pose_tracker.py             MediaPipe Pose Landmarker wrapper
     movement_detector.py        calibrated rule-based action detection (baseline)
+    rules.py                    threshold rules on normalised features, with threshold search
     pose_features.py            normalised pose, displacement and motion features
     ml_movement_detector.py     classifier-based detection with smoothing
+    augment.py                  mirroring and jitter for training data
     keras_mlp.py                TensorFlow network with a scikit-learn interface
     detectors.py                chooses the classifier or the rules
   game/

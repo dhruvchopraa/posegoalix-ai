@@ -53,3 +53,21 @@ class PoseFeatureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CalibrationTests(unittest.TestCase):
+    def test_walking_back_restarts_calibration(self):
+        builder = PoseFeatureBuilder()
+        for step in range(20):  # approaching the laptop's view while walking back
+            builder.update(pose("idle", scale=1.4 - step * 0.03))
+        self.assertFalse(builder.calibrated)
+        for _ in range(builder.calibration_frames):
+            builder.update(pose("idle", scale=0.8))
+        self.assertTrue(builder.calibrated)
+        self.assertAlmostEqual(builder.neutral_torso, 0.25 * 0.8, places=3)
+
+    def test_recalibrates_after_moving_much_further_away(self):
+        builder = calibrated()
+        for _ in range(25):
+            builder.update(pose("idle", scale=0.5))
+        self.assertFalse(builder.calibrated)

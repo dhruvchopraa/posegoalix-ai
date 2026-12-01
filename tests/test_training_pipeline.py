@@ -39,6 +39,12 @@ class TrainingPipelineTests(unittest.TestCase):
         expected = base | {name + " + augmentation" for name in base}
         self.assertEqual(set(self.outcome["results"]), expected)
         self.assertIn("macro_f1", self.outcome["baseline"])
+        self.assertIn("Rules, tuned thresholds", self.outcome["baselines"])
+
+    def test_scores_only_held_pose_frames(self):
+        bundle = joblib.load(self.model_path)
+        self.assertEqual(bundle["dataset"]["frames"], 3 * 10 * 20)
+        self.assertGreater(bundle["dataset"]["raw_frames"], bundle["dataset"]["frames"])
 
     def test_selected_model_learns_the_synthetic_actions(self):
         best = self.outcome["results"][self.outcome["best"]]
@@ -47,7 +53,7 @@ class TrainingPipelineTests(unittest.TestCase):
     def test_writes_model_and_reports(self):
         bundle = joblib.load(self.model_path)
         self.assertEqual(bundle["model_name"], self.outcome["best"])
-        for name in ["model_comparison.md", "metrics.json", "confusion_rule_based_baseline.png"]:
+        for name in ["model_comparison.md", "metrics.json", "confusion_rules_tuned.png", "rule_thresholds.json"]:
             self.assertTrue(os.path.exists(os.path.join(self.reports_dir, name)), name)
         with open(os.path.join(self.reports_dir, "metrics.json")) as f:
             self.assertEqual(json.load(f)["selected"], self.outcome["best"])
