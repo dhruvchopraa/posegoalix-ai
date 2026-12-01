@@ -28,7 +28,7 @@ flowchart LR
    | `idle` | none of the above |
    | `calibrating`, `no_player`, `incomplete_pose` | game pauses until you are fully in frame |
 
-4. **Game.** 20 shots per round, aimed left, right, high or low. A save only counts if you move into the matching pose *after* the shot starts, so holding a pose in advance does not register. Shots get faster as the round goes on (Beginner 1.8 s, Intermediate 1.4 s, Advanced 1.1 s), and points reward faster reactions and save streaks.
+4. **Game.** 20 shots per round, aimed left, right, high or low. A save only counts if you move into the matching pose *after* the shot starts, so holding a pose in advance does not register. Between shots the game waits until you are back in a neutral stance (or 2.5 s at most) before firing the next one. Shots get faster as the round goes on (Beginner 1.8 s, Intermediate 1.4 s, Advanced 1.1 s), and points reward faster reactions and save streaks.
 5. **Analytics.** Every shot is written to `data/sessions/` with the required action, your action, the result, reaction time, points, streak and difficulty. The Streamlit dashboard shows save rate, best streak, average and best reaction time, strongest and weakest save zones, reaction-time trend and a difficulty breakdown.
 
 ## Getting started

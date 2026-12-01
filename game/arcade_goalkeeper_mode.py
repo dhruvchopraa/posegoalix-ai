@@ -28,6 +28,14 @@ class ArcadeGoalkeeperMode:
         # produce instant saves with near-zero reaction times.
         self.ready_for_save = False
 
+        # Between shots the player returns to neutral; the next shot starts once
+        # they have been idle for a few frames, or after a timeout so the game
+        # never stalls.
+        self.reset_start_time = None
+        self.idle_frames = 0
+        self.idle_frames_needed = 4
+        self.reset_timeout = 2.5
+
         self.feedback_message = ""
         self.feedback_color = (255, 255, 255)
         self.feedback_start_time = None
@@ -350,6 +358,9 @@ class ArcadeGoalkeeperMode:
                 (0, 255, 255),
                 3,
             )
+        elif self.phase == "reset":
+            canvas = self._draw_panel(canvas, 510, 110, 770, 170, alpha=0.82)
+            self._put_text(canvas, "BACK TO CENTRE", 538, 150, 0.85, (255, 255, 255), 3)
         else:
             canvas = self._draw_panel(canvas, 525, 110, 755, 170, alpha=0.82)
             self._put_text(canvas, "FOCUS. REACT. SAVE.", 545, 148, 0.65, (255, 255, 255), 2)
@@ -552,6 +563,14 @@ class ArcadeGoalkeeperMode:
             if time.time() - self.feedback_start_time >= self.feedback_duration:
                 self.current_shot = None
                 self.feedback_message = ""
+                self.phase = "reset"
+                self.reset_start_time = time.time()
+                self.idle_frames = 0
+
+        elif self.phase == "reset":
+            self.idle_frames = self.idle_frames + 1 if current_action == "idle" else 0
+            waited = time.time() - self.reset_start_time
+            if self.idle_frames >= self.idle_frames_needed or waited >= self.reset_timeout:
                 self.phase = "ready"
 
         canvas = self._draw_center_instruction(canvas)

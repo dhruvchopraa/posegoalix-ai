@@ -64,6 +64,32 @@ class GoalkeeperModeTests(unittest.TestCase):
         self.assertEqual(self.logger.rows[-1]["result"], "miss")
         self.assertEqual(self.game.streak, 0)
 
+    def _finish_feedback(self):
+        self.game.feedback_start_time -= self.game.feedback_duration + 0.1
+        self.game.update(FRAME, "idle", "Waiting for movement")
+
+    def test_next_shot_waits_for_return_to_neutral(self):
+        self._start_shot("left_save")
+        self.game.update(FRAME, "left_save", "Left save detected")
+        self._finish_feedback()
+        self.assertEqual(self.game.phase, "reset")
+
+        for _ in range(10):
+            self.game.update(FRAME, "left_save", "Left save detected")
+        self.assertEqual(self.game.phase, "reset")
+
+        for _ in range(self.game.idle_frames_needed):
+            self.game.update(FRAME, "idle", "Waiting for movement")
+        self.assertEqual(self.game.phase, "ready")
+
+    def test_reset_times_out_so_the_game_never_stalls(self):
+        self._start_shot("left_save")
+        self.game.update(FRAME, "left_save", "Left save detected")
+        self._finish_feedback()
+        self.game.reset_start_time -= self.game.reset_timeout + 0.1
+        self.game.update(FRAME, "left_save", "Left save detected")
+        self.assertEqual(self.game.phase, "ready")
+
     def test_blocked_states_pause_the_game(self):
         self.game.update(FRAME, "no_player", "No player detected")
         self.assertEqual(self.game.phase, "ready")
