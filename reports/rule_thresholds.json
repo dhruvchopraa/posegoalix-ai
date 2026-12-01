@@ -1,0 +1,7 @@
+{
+  "high": 0.3,
+  "reach": 0.3,
+  "move": 0.15,
+  "wrist_low": 0.15,
+  "body_low": 0.05
+}
